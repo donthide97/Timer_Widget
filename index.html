@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <style>
+        :root {
+            --body-bg: transparent;
+            --ghost-dial: #191919; /* Notion Dark Mode Block Color */
+            --border-muted: #2a2a2a;
+            --text-idle: #555555;
+            --text-active: #e1b366; /* Fokus Gold */
+            --accent-break: #4a6660; /* Mattes Blaugrün */
+            --color-pause: #ff3b30;
+            --color-continue: #4cd964;
+            --anim-speed: 0.69s;
+            --gap: 4px;
+            --clock-scale: 0.7; /* Skalierung leicht reduziert für bessere Passform */
+            --font-size: 150px;
+        }
+
+        body { 
+            margin: 0; height: 100vh; display: flex; justify-content: center; align-items: center; 
+            background: var(--body-bg) !important; font-family: 'Arial Black', sans-serif;
+            overflow: hidden;
+        }
+
+        .karlsson-container {
+            transform: scale(var(--clock-scale));
+            width: 1100px; /* Breite erhöht für massivere Knöpfe */
+            height: 680px;
+            background: var(--ghost-dial);
+            border: 2px solid var(--border-muted);
+            border-radius: 30px;
+            padding: 40px; 
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            box-sizing: border-box;
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .inner-dial {
+            width: 100%; height: 100%;
+            background: transparent;
+            padding: 20px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            gap: 60px;
+            position: relative;
+            justify-content: center;
+        }
+
+        .timer-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 60px;
+            padding: 15px;
+            position: relative;
+            transition: all 0.5s ease;
+            opacity: 0.6;
+        }
+        .timer-row.active { opacity: 1; }
+
+        .timer-display-group {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .header-info {
+            position: absolute;
+            top: -50px;
+            left: 15px;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            width: 600px;
+        }
+
+        .timer-label {
+            color: var(--text-idle);
+            font-size: 22px; 
+            font-weight: 900;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            transition: color 0.5s;
+        }
+        .active .timer-label { color: var(--text-active); }
+        #break-row.active .timer-label { color: var(--accent-break); }
+
+        .progress-bar-container {
+            flex-grow: 1;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            width: 0%;
+            background: var(--text-idle);
+            transition: width 1s linear, background 0.5s;
+        }
+        .active .progress-bar-fill { background: var(--text-active); }
+        #break-row.active .progress-bar-fill { background: var(--accent-break); }
+
+        .timer-container {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .refresh-phase {
+            position: absolute;
+            top: 50%;
+            left: -80px; /* Refresh Knopf nach links AUßERHALB der Timer-Digit Group */
+            transform: translateY(-50%);
+            background: transparent;
+            border: 2px solid rgba(255,255,255,0.1);
+            color: var(--text-idle);
+            width: 55px;
+            height: 55px;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 26px;
+            z-index: 10;
+        }
+        .refresh-phase:hover { color: white; border-color: white; transform: translateY(-50%) rotate(-45deg); }
+
+        .colon {
+            color: var(--text-idle);
+            font-size: 70px;
+            font-weight: 900;
+            line-height: 160px;
+            transition: color 0.5s;
+        }
+        .active .colon { color: white; }
+
+        .controls-column {
+            display: flex;
+            flex-direction: column;
+            gap: 15px; 
+            min-width: 320px; /* Platz für massive Buttons */
+            position: relative;
+        }
+
+        .pill-btn {
+            background: transparent;
+            border: 3px solid rgba(255,255,255,0.2); 
+            color: var(--text-idle);
+            padding: 15px 25px;
+            border-radius: 50px;
+            font-size: 28px; /* Massive Schriftgröße */
+            cursor: pointer;
+            transition: all 0.3s;
+            font-family: 'Arial Black', sans-serif;
+            text-align: center;
+            text-transform: uppercase;
+            line-height: 1;
+        }
+        .pill-btn:hover { color: white; border-color: white; background: rgba(255,255,255,0.08); }
+        .pill-btn.active { 
+            background: rgba(255,255,255,0.05); 
+            border-color: var(--text-active); 
+            color: var(--text-active); 
+        }
+        #break-row .pill-btn.active { border-color: var(--accent-break); color: var(--accent-break); }
+
+        .start-btn {
+            border-width: 4px;
+            font-size: 32px; /* Start-Button noch massiver */
+            padding: 20px 25px;
+        }
+
+        .btn-pause { 
+            color: var(--color-pause) !important; 
+            border-color: var(--color-pause) !important;
+            box-shadow: 0 0 20px rgba(255, 59, 48, 0.3);
+        }
+        .btn-continue { 
+            color: var(--color-continue) !important; 
+            border-color: var(--color-continue) !important;
+            box-shadow: 0 0 20px rgba(76, 217, 100, 0.3);
+        }
+
+        .test-btn-mini {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 14px;
+            opacity: 0.15;
+            cursor: pointer;
+            margin-top: 5px;
+            text-align: center;
+            transition: opacity 0.2s;
+            font-family: sans-serif;
+        }
+        .test-btn-mini:hover { opacity: 0.8; }
+
+        /* --- PHYSICAL LAYER FLIP ENGINE --- */
+        .flip-unit {
+            width: 110px;
+            height: 180px;
+            position: relative;
+            perspective: 1000px;
+        }
+
+        .upper, .lower, .leaf-front, .leaf-back {
+            position: absolute; left: 0; width: 100%; height: calc(50% - (var(--gap) / 2));
+            background-color: #222222 !important;
+            color: var(--text-idle);
+            overflow: hidden; text-align: center; font-weight: 900;
+            backface-visibility: hidden;
+            transition: color 0.5s;
+        }
+        .active .upper, .active .lower, .active .leaf-front, .active .leaf-back { color: white; }
+
+        .upper { 
+            top: 0; border-radius: 8px 8px 0 0; 
+            border-bottom: 1px solid rgba(255,255,255,0.05); 
+            z-index: 1; line-height: 180px; font-size: var(--font-size);
+        }
+        
+        .lower { 
+            bottom: 0; border-radius: 0 0 8px 8px; 
+            line-height: 0; z-index: 1;
+            transform: translateZ(-10px); font-size: var(--font-size);
+        }
+
+        .leaf {
+            position: absolute; top: 0; left: 0; width: 100%; height: calc(52% - (var(--gap) / 2));
+            z-index: 5; transform-origin: bottom;
+            transform-style: preserve-3d; transition: none; 
+            transform: translateZ(10px);
+        }
+
+        .leaf-front, .leaf-back {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            backface-visibility: hidden; color: inherit;
+            text-align: center; font-size: var(--font-size); overflow: hidden;
+        }
+
+        .leaf-front { border-radius: 10px 10px 0 0; border-bottom: 1px solid rgba(255,255,255,0.1); z-index: 2; line-height: 180px; }
+        .leaf-back { transform: rotateX(-270deg) translateZ(1px); border-radius: 0 0 10px 10px; line-height: 0; z-index: 2; }
+
+        .flipping .leaf { 
+            transition: transform var(--anim-speed) cubic-bezier(0.4, 0, 0.3, 1.5);
+            transform: rotateX(-170deg) translateZ(1px);
+        }
+
+        .flip-unit::before {
+            content: ''; position: absolute; top: 50%; left: -3px; right: -3px;
+            height: 3px; background: #333; z-index: 10;
+            border-radius: 10px; transform: translateY(-50%);
+        }
+
+        @keyframes pulse {
+            0% { border-color: #ff3b30; }
+            50% { border-color: rgba(255, 59, 48, 0.2); }
+            100% { border-color: #ff3b30; }
+        }
+        .finished { animation: pulse 1s infinite; border-radius: 20px; border: 2px solid #ff3b30; opacity: 1; }
+
+        @keyframes shake {
+            0% { transform: scale(var(--clock-scale)) translate(0, 0); }
+            25% { transform: scale(var(--clock-scale)) translate(-2px, -2px); }
+            75% { transform: scale(var(--clock-scale)) translate(2px, 2px); }
+            100% { transform: scale(var(--clock-scale)) translate(0, 0); }
+        }
+        .shaking { animation: shake 0.2s infinite; }
+    </style>
+</head>
+<body>
+
+<div id="main-container" class="karlsson-container">
+    <div class="inner-dial">
+        
+        <!-- FOCUS TIMER -->
+        <div id="focus-row" class="timer-row">
+            <div class="timer-container">
+                <div class="header-info">
+                    <span class="timer-label">Focus</span>
+                    <div class="progress-bar-container">
+                        <div id="f-progress" class="progress-bar-fill"></div>
+                    </div>
+                </div>
+                <button class="refresh-phase" onclick="resetPhase('focus')" title="Reset">↻</button>
+                <div class="timer-display-group">
+                    <div id="f-m1" class="flip-unit"><div class="upper">0</div><div class="lower">0</div><div class="leaf"><div class="leaf-front">0</div><div class="leaf-back">0</div></div></div>
+                    <div id="f-m2" class="flip-unit"><div class="upper">0</div><div class="lower">0</div><div class="leaf"><div class="leaf-front">0</div><div class="leaf-back">0</div></div></div>
+                    <div class="colon">:</div>
+                    <div id="f-s1" class="flip-unit"><div class="upper">0</div><div class="lower">0</div><div class="leaf"><div class="leaf-front">0</div><div class="leaf-back">0</div></div></div>
+                    <div id="f-s2" class="flip-unit"><div class="upper">0</div><div class="lower">0</div><div class="leaf"><div class="leaf-front">0</div><div class="leaf-back">0</div></div></div>
+                </div>
+            </div>
+            <div class="controls-column">
+                <button id="f-btn-25" class="pill-btn active" onclick="setDuration('focus', 25)">25m</button>
+                <button id="f-btn-50" class="pill-btn" onclick="setDuration('focus', 50)">50m</button>
+                <button id="f-start" class="pill-btn start-btn" onclick="toggleTimer('focus')">Start</button>
+            </div>
+        </div>
+
+        <!-- BREAK TIMER -->
+        <div id="break-row" class="timer-row">
+            <div class="timer-container">
+                <div class="header-info">
+                    <span class="timer-label">Break</span>
+                    <div class="progress-bar-container">
+                        <div id="b-progress" class="progress-bar-fill"></div>
+                    </div>
+                </div>
+                <button class="refresh-phase" onclick="resetPhase('break')" title="Reset">↻</button>
+                <div class="timer-display-group">
+                    <div id="b-m1" class="flip-unit"><div class="upper">0</div><div class="lower">0</div><div class="leaf"><div class="leaf-front">0</div><div class="leaf-back">0</div></div></div>
+                    <div id="b-m2" class="flip-unit"><div class="upper">0</div><div class="lower">0</div><div class="leaf"><div class="leaf-front">0</div><div class="leaf-back">0</div></div></div>
+                    <div class="colon">:</div>
+                    <div id="b-s1" class="flip-unit"><div class="upper">0</div><div class="lower">0</div><div class="leaf"><div class="leaf-front">0</div><div class="leaf-back">0</div></div></div>
+                    <div id="b-s2" class="flip-unit"><div class="upper">0</div><div class="lower">0</div><div class="leaf"><div class="leaf-front">0</div><div class="leaf-back">0</div></div></div>
+                </div>
+            </div>
+            <div class="controls-column">
+                <button id="b-btn-5" class="pill-btn active" onclick="setDuration('break', 5)">5m</button>
+                <button id="b-btn-10" class="pill-btn" onclick="setDuration('break', 10)">10m</button>
+                <button id="b-start" class="pill-btn start-btn" onclick="toggleTimer('break')">Start</button>
+                <button class="test-btn-mini" onclick="testTimer()">Tester (10s)</button>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    const timers = {
+        focus: { time: 25 * 60, duration: 25, running: false, prefix: 'f', rotateInterval: null },
+        break: { time: 5 * 60, duration: 5, running: false, prefix: 'b', rotateInterval: null }
+    };
+
+    function updateFlipUnit(elementOrId, val, force = false) {
+        const unit = typeof elementOrId === 'string' ? document.getElementById(elementOrId) : elementOrId;
+        val = val.toString();
+        
+        if (unit.dataset.val !== val || force) {
+            const old = unit.dataset.val || "0";
+            const up = unit.querySelector('.upper');
+            const low = unit.querySelector('.lower');
+            const front = unit.querySelector('.leaf-front');
+            const back = unit.querySelector('.leaf-back');
+
+            unit.classList.remove('flipping');
+            void unit.offsetWidth; 
+
+            front.textContent = old;
+            back.textContent = val;
+            up.textContent = val;
+            low.textContent = old;
+
+            unit.classList.add('flipping');
+
+            setTimeout(() => {
+                low.textContent = val;
+            }, 300); 
+
+            setTimeout(() => { 
+                unit.classList.remove('flipping');
+                front.textContent = val;
+            }, 300);
+
+            unit.dataset.val = val;
+        }
+    }
+
+    function startRotateAll(type) {
+        const t = timers[type];
+        if (t.rotateInterval) return;
+        t.rotateInterval = true; 
+    }
+
+    function stopRotateAll(type) {
+        const t = timers[type];
+        t.rotateInterval = null;
+    }
+
+    function updateProgress(type) {
+        const t = timers[type];
+        const total = t.duration * 60;
+        const passed = total - t.time;
+        const percent = (passed / total) * 100;
+        const bar = document.getElementById(`${t.prefix}-progress`);
+        bar.style.width = `${percent}%`;
+    }
+
+    function renderTimer(type) {
+        const t = timers[type];
+        const mins = Math.floor(t.time / 60).toString().padStart(2, '0');
+        const secs = (t.time % 60).toString().padStart(2, '0');
+        
+        updateFlipUnit(`${t.prefix}-m1`, mins[0]);
+        updateFlipUnit(`${t.prefix}-m2`, mins[1]);
+        updateFlipUnit(`${t.prefix}-s1`, secs[0]);
+        updateFlipUnit(`${t.prefix}-s2`, secs[1]);
+        updateProgress(type);
+    }
+
+    function syncTick() {
+        const now = new Date();
+        const ms = now.getMilliseconds();
+        const delay = 1000 - ms;
+
+        setTimeout(() => {
+            Object.keys(timers).forEach(type => {
+                const t = timers[type];
+                
+                if (t.rotateInterval === true) {
+                    const ids = [`${t.prefix}-m1`, `${t.prefix}-m2`, `${t.prefix}-s1`, `${t.prefix}-s2`];
+                    ids.forEach(id => updateFlipUnit(id, (Math.random() * 9 | 0), true)); 
+                }
+
+                if (t.running && t.time > 0) {
+                    t.time--;
+                    renderTimer(type);
+                    
+                    if (t.time === 0) {
+                        triggerAlarm(type);
+                    }
+                }
+            });
+            syncTick(); 
+        }, delay);
+    }
+
+    function triggerAlarm(type) {
+        const t = timers[type];
+        t.running = false;
+        const btn = document.getElementById(`${t.prefix}-start`);
+        const row = document.getElementById(`${type}-row`);
+        const container = document.getElementById('main-container');
+        
+        btn.textContent = 'Stop';
+        btn.classList.remove('running', 'btn-pause', 'btn-continue');
+        row.classList.add('finished');
+        container.classList.add('shaking');
+        startRotateAll(type);
+    }
+
+    function setDuration(type, mins) {
+        const t = timers[type];
+        resetPhase(type);
+        
+        t.duration = mins;
+        t.time = mins * 60;
+        
+        const prefix = type === 'focus' ? 'f' : 'b';
+        const is25or5 = (mins === 25 || mins === 5);
+        document.getElementById(`${prefix}-btn-25`)?.classList.toggle('active', is25or5);
+        document.getElementById(`${prefix}-btn-50`)?.classList.toggle('active', !is25or5);
+        
+        document.getElementById(`${t.prefix}-start`).textContent = "Start";
+        renderTimer(type);
+    }
+
+    function toggleTimer(type) {
+        const t = timers[type];
+        const btn = document.getElementById(`${t.prefix}-start`);
+        const row = document.getElementById(`${type}-row`);
+        const container = document.getElementById('main-container');
+
+        if (t.rotateInterval) {
+            resetPhase(type);
+            return;
+        }
+
+        if (t.running) {
+            t.running = false;
+            btn.textContent = 'Continue';
+            btn.classList.remove('running', 'btn-pause');
+            btn.classList.add('btn-continue');
+            row.classList.remove('active');
+        } else {
+            row.classList.add('active');
+            row.classList.remove('finished');
+            container.classList.remove('shaking');
+            t.running = true;
+            btn.textContent = 'Pause';
+            btn.classList.remove('btn-continue');
+            btn.classList.add('running', 'btn-pause');
+        }
+    }
+
+    function testTimer() {
+        const t = timers['break'];
+        resetPhase('break');
+        t.time = 5;
+        renderTimer('break');
+        toggleTimer('break');
+    }
+
+    function resetPhase(type) {
+        const t = timers[type];
+        t.running = false;
+        stopRotateAll(type);
+        
+        t.time = t.duration * 60;
+        const btn = document.getElementById(`${t.prefix}-start`);
+        btn.textContent = "Start";
+        btn.classList.remove('running', 'btn-pause', 'btn-continue');
+        document.getElementById(`${type}-row`).classList.remove('finished', 'active');
+        document.getElementById('main-container').classList.remove('shaking');
+        renderTimer(type);
+    }
+
+    // Init
+    renderTimer('focus');
+    renderTimer('break');
+    syncTick();
+</script>
+</body>
+</html>
